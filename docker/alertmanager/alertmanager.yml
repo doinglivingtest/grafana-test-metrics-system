@@ -1,0 +1,127 @@
+global:
+  resolve_timeout: 5m
+  slack_api_url: '${SLACK_WEBHOOK_URL}'
+
+# Email configuration (optional)
+# smtp_smarthost: 'smtp.gmail.com:587'
+# smtp_from: 'alerts@example.com'
+# smtp_auth_username: 'your-email@gmail.com'
+# smtp_auth_password: 'your-app-password'
+
+# Route alerts to different receivers based on labels
+route:
+  receiver: 'default-receiver'
+  group_by: ['alertname', 'severity', 'category']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 12h
+  
+  routes:
+    # Critical alerts - immediate notification
+    - match:
+        severity: critical
+      receiver: 'critical-alerts'
+      group_wait: 0s
+      repeat_interval: 5m
+      continue: true
+
+    # Warning alerts - grouped notification
+    - match:
+        severity: warning
+      receiver: 'warning-alerts'
+      group_wait: 30s
+      repeat_interval: 1h
+
+    # Test quality alerts
+    - match:
+        category: test_quality
+      receiver: 'test-quality-alerts'
+      group_wait: 1m
+      repeat_interval: 2h
+
+    # Performance alerts
+    - match:
+        category: performance
+      receiver: 'performance-alerts'
+      group_wait: 2m
+      repeat_interval: 4h
+
+    # Flakiness alerts
+    - match:
+        category: flakiness
+      receiver: 'flaky-test-alerts'
+      group_wait: 5m
+      repeat_interval: 6h
+
+# Alert receivers configuration
+receivers:
+  - name: 'default-receiver'
+    slack_configs:
+      - channel: '#test-alerts'
+        title: 'Test Metrics Alert'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}\n{{ .Annotations.description }}\n{{ end }}'
+        send_resolved: true
+
+  - name: 'critical-alerts'
+    slack_configs:
+      - channel: '#critical-alerts'
+        title: '🚨 CRITICAL: {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.description }}\n{{ end }}'
+        send_resolved: true
+        color: 'danger'
+    
+    # Email notification for critical alerts
+    # email_configs:
+    #   - to: 'team@example.com'
+    #     subject: 'CRITICAL: {{ .GroupLabels.alertname }}'
+    #     html: '{{ range .Alerts }}{{ .Annotations.description }}<br>{{ end }}'
+
+    # PagerDuty integration for critical alerts
+    # pagerduty_configs:
+    #   - service_key: 'your-pagerduty-key'
+    #     description: '{{ .GroupLabels.alertname }}'
+
+  - name: 'warning-alerts'
+    slack_configs:
+      - channel: '#test-warnings'
+        title: '⚠️  Warning: {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.description }}\n{{ end }}'
+        send_resolved: true
+        color: 'warning'
+
+  - name: 'test-quality-alerts'
+    slack_configs:
+      - channel: '#test-quality'
+        title: '📉 Test Quality Issue: {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}\n{{ .Annotations.description }}\n{{ end }}'
+        send_resolved: true
+
+  - name: 'performance-alerts'
+    slack_configs:
+      - channel: '#performance-alerts'
+        title: '🐌 Performance Issue: {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.description }}\n{{ end }}'
+        send_resolved: true
+
+  - name: 'flaky-test-alerts'
+    slack_configs:
+      - channel: '#flaky-tests'
+        title: '🔄 Flaky Tests Detected: {{ .GroupLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.description }}\n{{ end }}'
+        send_resolved: true
+
+# Inhibit rules - suppress alerts based on conditions
+inhibit_rules:
+  # Don't alert on warnings if critical alert is firing
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'category']
+
+  # Don't alert on individual test failures if whole suite is failing
+  - source_match:
+      alertname: 'CriticalTestFailures'
+    target_match:
+      alertname: 'LowTestSuccessRate'
+    equal: ['test_type']

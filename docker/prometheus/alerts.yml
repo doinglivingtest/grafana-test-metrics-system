@@ -1,0 +1,205 @@
+groups:
+  - name: test_alerts
+    interval: 30s
+    rules:
+      # Test Success Rate Alerts
+      - alert: LowTestSuccessRate
+        expr: (sum(rate(tests_passed_total[5m])) / sum(rate(tests_total[5m]))) < 0.95
+        for: 5m
+        labels:
+          severity: warning
+          category: test_quality
+        annotations:
+          summary: "Test success rate below 95%"
+          description: "Test success rate is {{ $value | humanizePercentage }} (threshold: 95%)"
+
+      - alert: CriticalTestFailures
+        expr: (sum(rate(tests_passed_total[5m])) / sum(rate(tests_total[5m]))) < 0.80
+        for: 2m
+        labels:
+          severity: critical
+          category: test_quality
+        annotations:
+          summary: "Critical: Test success rate below 80%"
+          description: "Test success rate has dropped to {{ $value | humanizePercentage }}"
+
+      # Test Duration Alerts
+      - alert: TestDurationIncreased
+        expr: avg(test_duration_seconds) > avg(test_duration_seconds offset 1d) * 1.5
+        for: 10m
+        labels:
+          severity: warning
+          category: performance
+        annotations:
+          summary: "Test execution time increased by 50%"
+          description: "Average test duration: {{ $value }}s (baseline: {{ $value | humanize }}s)"
+
+      - alert: SlowTestExecution
+        expr: test_duration_seconds > 300
+        for: 1m
+        labels:
+          severity: info
+          category: performance
+        annotations:
+          summary: "Slow test detected"
+          description: "Test {{ $labels.test_name }} took {{ $value }}s to execute"
+
+      # Flaky Test Alerts
+      - alert: FlakyTestsDetected
+        expr: test_flakiness_rate > 0.1
+        for: 15m
+        labels:
+          severity: warning
+          category: flakiness
+        annotations:
+          summary: "Flaky tests detected"
+          description: "Test {{ $labels.test_name }} has flakiness rate of {{ $value | humanizePercentage }}"
+
+      - alert: HighFlakinessRate
+        expr: sum(test_flakiness_rate > 0.1) > 5
+        for: 5m
+        labels:
+          severity: critical
+          category: flakiness
+        annotations:
+          summary: "Multiple flaky tests detected"
+          description: "{{ $value }} tests are showing flaky behavior"
+
+      # API Test Alerts
+      - alert: HighAPIResponseTime
+        expr: api_response_time_seconds{quantile="0.95"} > 2
+        for: 5m
+        labels:
+          severity: warning
+          category: api_performance
+        annotations:
+          summary: "High API response time"
+          description: "P95 response time for {{ $labels.endpoint }}: {{ $value }}s"
+
+      - alert: APIEndpointDown
+        expr: api_success_rate{endpoint!=""} < 0.90
+        for: 3m
+        labels:
+          severity: critical
+          category: api_availability
+        annotations:
+          summary: "API endpoint availability issue"
+          description: "Endpoint {{ $labels.endpoint }} success rate: {{ $value | humanizePercentage }}"
+
+      - alert: APIErrorRateHigh
+        expr: rate(api_errors_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          category: api_errors
+        annotations:
+          summary: "High API error rate"
+          description: "API errors: {{ $value }} per second"
+
+      # UI Test Alerts
+      - alert: UITestTimeout
+        expr: ui_test_timeouts_total > 0
+        for: 1m
+        labels:
+          severity: warning
+          category: ui_stability
+        annotations:
+          summary: "UI test timeouts detected"
+          description: "{{ $value }} UI test(s) timed out"
+
+      - alert: HighPageLoadTime
+        expr: ui_page_load_time_seconds > 5
+        for: 5m
+        labels:
+          severity: warning
+          category: ui_performance
+        annotations:
+          summary: "High page load time"
+          description: "Page {{ $labels.page }} load time: {{ $value }}s"
+
+      - alert: BrowserCrashes
+        expr: rate(ui_browser_crashes_total[10m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          category: ui_stability
+        annotations:
+          summary: "Browser crashes detected"
+          description: "{{ $labels.browser }} crashed during test execution"
+
+      # Backend Test Alerts
+      - alert: CodeCoverageDropped
+        expr: backend_code_coverage_percent < 80
+        for: 10m
+        labels:
+          severity: warning
+          category: quality
+        annotations:
+          summary: "Code coverage below threshold"
+          description: "Current coverage: {{ $value }}% (threshold: 80%)"
+
+      - alert: IntegrationTestFailures
+        expr: backend_integration_test_failures_total > 0
+        for: 2m
+        labels:
+          severity: critical
+          category: integration
+        annotations:
+          summary: "Integration test failures"
+          description: "{{ $value }} integration test(s) failed"
+
+      # CI/CD Pipeline Alerts
+      - alert: PipelineDurationIncreased
+        expr: ci_pipeline_duration_seconds > avg(ci_pipeline_duration_seconds offset 1d) * 1.3
+        for: 5m
+        labels:
+          severity: info
+          category: ci_performance
+        annotations:
+          summary: "CI pipeline slower than usual"
+          description: "Pipeline duration: {{ $value }}s (baseline: {{ $value | humanize }}s)"
+
+      # Resource Usage Alerts
+      - alert: HighMemoryUsageDuringTests
+        expr: test_memory_usage_mb > 4000
+        for: 5m
+        labels:
+          severity: warning
+          category: resources
+        annotations:
+          summary: "High memory usage during tests"
+          description: "Test {{ $labels.test_name }} using {{ $value }}MB of memory"
+
+      # Test Environment Alerts
+      - alert: TestEnvironmentUnhealthy
+        expr: test_environment_health_status != 1
+        for: 2m
+        labels:
+          severity: critical
+          category: environment
+        annotations:
+          summary: "Test environment health check failed"
+          description: "Environment {{ $labels.environment }} is unhealthy"
+
+  - name: prometheus_alerts
+    interval: 30s
+    rules:
+      - alert: PrometheusDown
+        expr: up{job="prometheus"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: infrastructure
+        annotations:
+          summary: "Prometheus is down"
+          description: "Prometheus has been down for more than 1 minute"
+
+      - alert: PrometheusTSDBReloadFailed
+        expr: prometheus_tsdb_reloads_failures_total > 0
+        for: 5m
+        labels:
+          severity: warning
+          category: infrastructure
+        annotations:
+          summary: "Prometheus TSDB reload failed"
+          description: "Prometheus TSDB reload has failed"

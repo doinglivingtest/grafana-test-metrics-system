@@ -1,0 +1,68 @@
+{
+  "name": "test-metrics-grafana",
+  "version": "1.0.0",
+  "description": "Production-ready test metrics monitoring with Grafana, Prometheus, and InfluxDB",
+  "main": "index.js",
+  "scripts": {
+    "test": "npm run test:all",
+    "test:all": "npm run test:unit && npm run test:integration && npm run test:api && npm run test:ui",
+    "test:unit": "jest --config jest.unit.config.js --coverage --reporters=default --reporters=./src/reporters/JestReporter.ts",
+    "test:integration": "jest --config jest.integration.config.js --coverage --reporters=default --reporters=./src/reporters/JestReporter.ts",
+    "test:api": "jest tests/api --reporters=default",
+    "test:ui": "playwright test --reporter=./src/reporters/PlaywrightReporter.ts",
+    "test:ui:headed": "playwright test --headed --reporter=./src/reporters/PlaywrightReporter.ts",
+    "docker:up": "cd docker && docker compose --env-file ../.env up -d",
+    "docker:down": "cd docker && docker compose --env-file ../.env down",
+    "docker:logs": "cd docker && docker compose --env-file ../.env logs -f",
+    "docker:restart": "npm run docker:down && npm run docker:up",
+    "setup": "npm install && npx playwright install && ./scripts/setup.sh",
+    "start:monitoring": "./scripts/start-monitoring.sh",
+    "metrics:export": "ts-node src/utils/ExportMetrics.ts",
+    "metrics:clear": "ts-node src/utils/ClearMetrics.ts",
+    "generate:sample-data": "./scripts/generate-sample-data.sh",
+    "dashboard:import": "ts-node scripts/import-dashboards.ts",
+    "lint": "eslint src tests --ext .ts",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "build": "tsc",
+    "dev": "ts-node-dev --respawn src/index.ts"
+  },
+  "keywords": [
+    "grafana",
+    "prometheus",
+    "influxdb",
+    "test-metrics",
+    "monitoring",
+    "observability",
+    "playwright",
+    "jest",
+    "api-testing",
+    "e2e-testing"
+  ],
+  "author": "Test Automation Team",
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "@jest/reporters": "^29.7.0",
+    "@jest/test-result": "^29.7.0",
+    "@playwright/test": "^1.40.0",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^20.10.6",
+    "@typescript-eslint/eslint-plugin": "^6.17.0",
+    "@typescript-eslint/parser": "^6.17.0",
+    "axios": "^1.6.5",
+    "eslint": "^8.56.0",
+    "jest": "^29.7.0",
+    "prettier": "^3.1.1",
+    "supertest": "^6.3.3",
+    "ts-jest": "^29.4.5",
+    "ts-node": "^10.9.2",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
